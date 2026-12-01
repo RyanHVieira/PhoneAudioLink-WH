@@ -390,16 +390,16 @@ static Status GetStatus(){
         s.connected = true;
         s.label = ShortName(names[0]);
         if(names.size() > 1) s.label += L" +" + std::to_wstring(names.size() - 1);
-        s.tip = L"Conectado a " + names[0] + L"\nClique para desconectar";
+        s.tip = L"Connect into " + names[0] + L"\nClick here to disconnect.";
     } else if(g_busy){
-        s.label = L"Conectando…";
-        s.tip = L"Conectando…";
+        s.label = L"Connecting…";
+        s.tip = L"Connecting…";
     } else if(!g_msg.empty()){
         s.label = g_msg;
-        s.tip = g_msg + L"\nClique para tentar de novo.\nVerifique se o celular está pareado.";
+        s.tip = g_msg + L"\nClick here to try again.\nCheck if your phone is paired.";
     } else {
         s.label = L"Audio Link";
-        s.tip = L"Audio Link\nClique para usar o PC como caixa de som do celular";
+        s.tip = L"Audio Link\nClick here to use your Pc as your phone speaker.";
     }
     return s;
 }
