@@ -2,7 +2,7 @@
 // @id              phone-audio-link
 // @name            Phone Audio Link
 // @description     Taskbar button that links your phone audio with your Windows
-// @version         0.5.0
+// @version         0.5.1
 // @author          Ryan
 // @include         explorer.exe
 // @architecture    x86-64
