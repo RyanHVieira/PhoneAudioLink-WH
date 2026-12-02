@@ -2,7 +2,7 @@
 // @id              phone-audio-link
 // @name            Phone Audio Link
 // @description     Taskbar button that links your phone audio with your Windows
-// @version         0.4.0
+// @version         0.5.0
 // @author          Ryan
 // @include         explorer.exe
 // @architecture    x86-64
@@ -15,7 +15,7 @@
 
     1 - Pair your phone with bluetooth into your PC
     2 - Press the Audio Link button
-    3 - if it shows you your device name its done (may need a second try if the first time using)
+    3 - if it shows you your device name its done
 */
 // ==/WindhawkModReadme==
 
@@ -262,24 +262,10 @@ static bool TryOpenOnce(const std::wstring& id, bool keep){
 static bool ConnectFlow(const std::wstring& id){
     SetState(id, DEV_CONNECTING);
     NotifyUi();
-    bool primed;
-    {
-        Lock l;
-        primed = g_primed.count(id) > 0;
-    }
-    if(!primed && !g_unloading){
-        if(TryOpenOnce(id, false)){
-            {
-                Lock l;
-                g_primed.insert(id);
-            }
-            Sleep(1500);
-        }
-    }
     bool success = false;
     for (int attempt = 1; attempt <= 3 && !success && !g_unloading; ++attempt){
         success = TryOpenOnce(id, true);
-        if(!success && attempt < 3) Sleep(700);
+        if(!success && attempt < 3) Sleep(1500);
     }
     SetState(id, success ? DEV_CONNECTED : DEV_ERROR);
     return success;

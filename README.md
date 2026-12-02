@@ -52,4 +52,4 @@ If left empty, the mod uses the last successfully connected device or the first 
 - **Audio API:** Windows `AudioPlaybackConnection` (WinRT)
 - **Architecture:** x86-64
 
-- **Known Issue:** The first connection may require a second attempt. If the extension connects to your phone but no audio is being played through your PC, try playing any sound on your phone and reconnecting. This may be necessary to activate audio mirroring on the first connection.
+- **Known Issue:** The phone connects but don't share any audio. (Give a second try)
