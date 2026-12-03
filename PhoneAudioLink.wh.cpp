@@ -2,7 +2,7 @@
 // @id              phone-audio-link
 // @name            Phone Audio Link
 // @description     Taskbar button that links your phone audio with your Windows
-// @version         0.5.1
+// @version         0.6.0
 // @author          Ryan
 // @include         explorer.exe
 // @architecture    x86-64
@@ -16,6 +16,8 @@
     1 - Pair your phone with bluetooth into your PC
     2 - Press the Audio Link button
     3 - if it shows you your device name its done
+
+    some customizations are now avaiable on windhawk settings section
 */
 // ==/WindhawkModReadme==
 
@@ -30,6 +32,36 @@
 - deviceName: ""
   $name: phone name (optional)
   $description: uses your phone name
+- idleIconColor: ""
+  $name: "Not linked: icon color"
+  $description: "#RRGGBB, #AARRGGBB, #RGB or transparent. Empty = automatic"
+- idleTextColor: ""
+  $name: "Not linked: text color"
+  $description: "#RRGGBB, #AARRGGBB, #RGB or transparent. Empty = automatic"
+- idleBackgroundColor: ""
+  $name: "Not linked: button background"
+  $description: "Empty = transparent"
+- idleHoverColor: ""
+  $name: "Not linked: background on hover/click"
+  $description: "Empty = automatic"
+- idleBorderColor: ""
+  $name: "Not linked: border color"
+  $description: "Empty = no border"
+- linkedIconColor: ""
+  $name: "Linked: icon color"
+  $description: "Empty = automatic (accent blue)"
+- linkedTextColor: ""
+  $name: "Linked: text color"
+  $description: "Empty = automatic (accent blue)"
+- linkedBackgroundColor: ""
+  $name: "Linked: button background"
+  $description: "Empty = transparent"
+- linkedHoverColor: ""
+  $name: "Linked: background on hover/click"
+  $description: "Empty = automatic"
+- linkedBorderColor: ""
+  $name: "Linked: border color"
+  $description: "Empty = no border"
 */
 // ==/WindhawkModSettings==
 
@@ -131,12 +163,48 @@ static std::wstring ShortName(const std::wstring& name){
     return name.substr(0, 13) + L"…";
 }
 
+struct StyleColors {
+    std::optional<Color> icon, text, background, hover, border;
+};
+static StyleColors g_idleColors, g_linkedColors;
+
+static std::optional<Color> ParseColor(const std::wstring& raw){
+    std::wstring s;
+    for (wchar_t ch : raw) if(!std::iswspace(ch)) s += (wchar_t)std::towlower(ch);
+    if(s.empty()) return std::nullopt;
+    if(s == L"transparent") return Color{0, 0, 0, 0};
+    if(s[0] == L'#') s.erase(0, 1);
+    for (wchar_t ch : s) if(!std::iswxdigit(ch)) return std::nullopt;
+    auto hex = [&](size_t pos, size_t len){
+        return (BYTE)std::stoul(s.substr(pos, len), nullptr, 16);
+    };
+    if(s.size() == 3) return Color{255, (BYTE)(hex(0, 1) * 17), (BYTE)(hex(1, 1) * 17), (BYTE)(hex(2, 1) * 17)};
+    if(s.size() == 6) return Color{255, hex(0, 2), hex(2, 2), hex(4, 2)};
+    if(s.size() == 8) return Color{hex(0, 2), hex(2, 2), hex(4, 2), hex(6, 2)};
+    return std::nullopt;
+}
+
+static std::optional<Color> ReadColor(PCWSTR name){
+    auto value = WindhawkUtils::StringSetting::make(name);
+    return ParseColor(value.get() ? value.get() : L"");
+}
+
 static void LoadSettings(){
     auto placement = WindhawkUtils::StringSetting::make(L"placement");
     g_placement = *placement.get() ? placement.get() : L"batteryArea";
     if(g_placement != L"beforeClock" && g_placement != L"beforeIcons") g_placement = L"batteryArea";
     auto name = WindhawkUtils::StringSetting::make(L"deviceName");
     g_deviceNameSetting = name.get();
+    g_idleColors = {
+        ReadColor(L"idleIconColor"), ReadColor(L"idleTextColor"),
+        ReadColor(L"idleBackgroundColor"), ReadColor(L"idleHoverColor"),
+        ReadColor(L"idleBorderColor")
+    };
+    g_linkedColors = {
+        ReadColor(L"linkedIconColor"), ReadColor(L"linkedTextColor"),
+        ReadColor(L"linkedBackgroundColor"), ReadColor(L"linkedHoverColor"),
+        ReadColor(L"linkedBorderColor")
+    };
 }
 
 static DWORD WINAPI WorkerProc(LPVOID param){
@@ -746,7 +814,17 @@ static void UpdateUI(){
         auto hover = dark ? BrushFromColor(18, 255, 255, 255) : BrushFromColor(12, 0, 0, 0);
         auto pressed = dark ? BrushFromColor(12, 255, 255, 255) : BrushFromColor(8, 0, 0, 0);
         auto accent = dark ? BrushFromColor(255, 96, 205, 255) : BrushFromColor(0xFF, 0, 103, 192);
-        Brush tint = status.connected ? accent : foreground;
+        Brush autoTint = status.connected ? accent : foreground;
+        const StyleColors& colors = status.connected ? g_linkedColors : g_idleColors;
+        auto pick = [](const std::optional<Color>& custom, Brush fallback) -> Brush {
+            return custom ? Brush(SolidColorBrush(*custom)) : fallback;
+        };
+        Brush iconBrush = pick(colors.icon, autoTint);
+        Brush textBrush = pick(colors.text, autoTint);
+        Brush backgroundBrush = pick(colors.background, transparent);
+        Brush hoverBrush = pick(colors.hover, hover);
+        Brush pressedBrush = colors.hover ? hoverBrush : pressed;
+        Brush borderBrush = pick(colors.border, transparent);
         if(vertical){
             double trayWidth = std::min(
             parent.ActualWidth(),(taskbarRect.right - taskbarRect.left) / std::max(0.1, root.RasterizationScale()));
@@ -758,19 +836,25 @@ static void UpdateUI(){
             view.button.Padding({8, 0, 8, 0});
         }
         view.button.Foreground(foreground);
-        view.button.Background(transparent);
-        PutBrush(view.button, L"ButtonBackground", transparent);
-        PutBrush(view.button, L"ButtonBackgroundPointerOver", hover);
-        PutBrush(view.button, L"ButtonBackgroundPressed", pressed);
-        PutBrush(view.button, L"ButtonBorderBrush", transparent);
-        PutBrush(view.button, L"ButtonBorderBrushPointerOver", transparent);
-        PutBrush(view.button, L"ButtonBorderBrushPressed", transparent);
+        view.button.Background(backgroundBrush);
+        if(colors.border){
+            view.button.BorderBrush(borderBrush);
+            view.button.BorderThickness({1, 1, 1, 1});
+        }else{
+            view.button.BorderThickness({0, 0, 0, 0});
+        }
+        PutBrush(view.button, L"ButtonBackground", backgroundBrush);
+        PutBrush(view.button, L"ButtonBackgroundPointerOver", hoverBrush);
+        PutBrush(view.button, L"ButtonBackgroundPressed", pressedBrush);
+        PutBrush(view.button, L"ButtonBorderBrush", borderBrush);
+        PutBrush(view.button, L"ButtonBorderBrushPointerOver", borderBrush);
+        PutBrush(view.button, L"ButtonBorderBrushPressed", borderBrush);
         PutBrush(view.button, L"ButtonForeground", foreground);
         PutBrush(view.button, L"ButtonForegroundPointerOver", foreground);
         PutBrush(view.button, L"ButtonForegroundPressed", foreground);
         view.button.RequestedTheme(parent.ActualTheme());
-        view.icon.Foreground(tint);
-        view.text.Foreground(tint);
+        view.icon.Foreground(iconBrush);
+        view.text.Foreground(textBrush);
         view.text.Text(status.label);
         view.text.Visibility(vertical ? Visibility::Collapsed : Visibility::Visible);
         view.tooltipText.Text(status.tip);
